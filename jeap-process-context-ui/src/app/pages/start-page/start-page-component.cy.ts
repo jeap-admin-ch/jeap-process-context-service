@@ -1,9 +1,8 @@
 import {StartPageComponent} from './start-page.component';
 import {TranslateModule} from '@ngx-translate/core';
-import {MockComponent, MockProvider} from 'ng-mocks';
+import {MockProvider} from 'ng-mocks';
 import {ProcessService} from '../../shared/processservice/process.service';
 import {of} from 'rxjs';
-import {MatPaginator} from '@angular/material/paginator';
 
 import {mockProcessList} from '../../../../cypress/fixtures/MockData';
 import {CUSTOM_ELEMENTS_SCHEMA} from '@angular/core';
@@ -19,8 +18,6 @@ import {ActivatedRoute, RouterModule} from '@angular/router';
 
 describe('process-page-component.cy.ts', () => {
 	it('mounts', () => {
-		const mockMatPaginator = MockComponent(MatPaginator);
-
 		cy.mount(StartPageComponent, {
 			imports: [
 				RouterModule.forRoot([]),
@@ -33,7 +30,6 @@ describe('process-page-component.cy.ts', () => {
 				MatButtonModule,
 				ReactiveFormsModule
 			],
-			declarations: [mockMatPaginator],
 			providers: [
 				MockProvider(ProcessService, {findProcesses: () => of(mockProcessList)}),
 				{
