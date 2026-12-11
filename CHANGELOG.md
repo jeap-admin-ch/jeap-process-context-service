@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [29.3.0] - 2026-12-11
+
+### Security
+- Fix CVE-2026-145564 in io.github.classgraph:classgraph (was 4.8.120 via software.amazon.glue:schema-registry-serde):
+  the new parent manages classgraph 6.0.3.
+
+### Dependencies
+- **ch.admin.bit.jeap:jeap-spring-boot-parent**: 42.5.0 → 42.6.1 (minor)
+
 ## [29.2.0] - 2026-12-09
 
 ### Dependencies
