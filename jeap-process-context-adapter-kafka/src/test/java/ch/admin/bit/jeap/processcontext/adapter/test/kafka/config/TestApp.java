@@ -21,7 +21,8 @@ import org.springframework.context.annotation.Import;
         "ch.admin.bit.jeap.messaging.transactionaloutbox.messaging.OutboxMessagingConfig",
         "ch.admin.bit.jeap.messaging.transactionaloutbox.scheduling.OutboxSchedulingConfig",
         "ch.admin.bit.jeap.messaging.transactionaloutbox.metrics.OutboxMetricsConfig",
-        "ch.admin.bit.jeap.messaging.transactionaloutbox.config.TransactionalOutboxConfigurationProperties"
+        "ch.admin.bit.jeap.messaging.transactionaloutbox.config.TransactionalOutboxConfigurationProperties",
+        "ch.admin.bit.jeap.messaging.transactionaloutbox.headers.OutboxMessageHeadersConfiguration"
 })
 @EnableConfigurationProperties(TopicConfiguration.class)
 @ComponentScan(value = {"ch.admin.bit.jeap.processcontext.adapter.kafka"})
