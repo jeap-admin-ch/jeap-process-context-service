@@ -191,8 +191,19 @@ class TemplateDefinitionException extends RuntimeException {
         return new TemplateDefinitionException("Missing mandatory process relation property 'visibility'. Allowed are 'origin', 'target' or 'both'");
     }
 
-    static TemplateDefinitionException emptyProcessRelationSource() {
-        return new TemplateDefinitionException("Missing mandatory process relation property 'source'.");
+    static TemplateDefinitionException emptyProcessRelationSource(String processRelationName) {
+        return new TemplateDefinitionException("Process relation '" + processRelationName +
+                "': missing mandatory property 'source' or 'sources' (a non-empty list without null entries).");
+    }
+
+    static TemplateDefinitionException processRelationSourceAndSources(String processRelationName) {
+        return new TemplateDefinitionException("Process relation '" + processRelationName +
+                "': the properties 'source' and 'sources' are mutually exclusive, declare only one of them.");
+    }
+
+    static TemplateDefinitionException duplicateProcessRelationSource(String processRelationName, String messageName, String messageDataKey) {
+        return new TemplateDefinitionException("Process relation '" + processRelationName +
+                "': duplicate source with messageName '" + messageName + "' and messageDataKey '" + messageDataKey + "'.");
     }
 
     static TemplateDefinitionException processSnapshotConditionMissing() {

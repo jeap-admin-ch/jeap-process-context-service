@@ -8,6 +8,7 @@ import ch.admin.bit.jeap.processcontext.domain.port.MetricsListener;
 import ch.admin.bit.jeap.processcontext.domain.processinstance.relation.RelationService;
 import ch.admin.bit.jeap.processcontext.domain.processtemplate.MessageReference;
 import ch.admin.bit.jeap.processcontext.domain.processtemplate.ProcessRelationPattern;
+import ch.admin.bit.jeap.processcontext.domain.processtemplate.ProcessRelationSource;
 import ch.admin.bit.jeap.processcontext.domain.processtemplate.ProcessTemplate;
 import ch.admin.bit.jeap.processcontext.domain.processtemplate.ProcessTemplateRepository;
 import ch.admin.bit.jeap.processcontext.domain.tx.Transactions;
@@ -212,12 +213,16 @@ public class ProcessInstanceService {
         List<MessageData> messageDataSet = message.getMessageData(processInstance.getProcessTemplateName());
         List<ProcessRelation> newRelations = new ArrayList<>();
         for (ProcessRelationPattern pattern : patterns) {
-            String messageKey = pattern.getSource().getMessageDataKey();
-            for (MessageData messageData : messageDataSet) {
-                if (messageKey.equals(messageData.getKey())) {
-                    ProcessRelation processRelation = ProcessRelation.createMatchingProcessRelation(processInstance, pattern, messageData.getValue());
-                    if (!processRelationRepository.exists(processInstance.getId(), processRelation)) {
-                        newRelations.add(processRelation);
+            for (ProcessRelationSource source : pattern.getSourcesByMessageName(message.getMessageName())) {
+                String messageKey = source.getMessageDataKey();
+                for (MessageData messageData : messageDataSet) {
+                    if (messageKey.equals(messageData.getKey())) {
+                        ProcessRelation processRelation = ProcessRelation.createMatchingProcessRelation(processInstance, pattern, messageData.getValue());
+                        // ProcessRelation equality ignores the ID, i.e. this skips duplicates within the same message
+                        if (!newRelations.contains(processRelation) &&
+                            !processRelationRepository.exists(processInstance.getId(), processRelation)) {
+                            newRelations.add(processRelation);
+                        }
                     }
                 }
             }

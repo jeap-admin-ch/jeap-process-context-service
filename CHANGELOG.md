@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [30.5.0] - 2026-12-21
+
+### Changed
+- A process relation pattern can now be fed by several messages: the new property `sources` takes a list of
+  `messageName`/`messageDataKey` entries as an alternative to the single `source`. All sources of a pattern create
+  the same relation, so a relation to the same related process is created only once, whichever of the source
+  messages arrive. `source` and `sources` are mutually exclusive; declaring both is a template validation error.
+  Templates using `source` keep working unchanged.
+
 ## [30.4.0] - 2026-12-20
 
 ### Dependencies

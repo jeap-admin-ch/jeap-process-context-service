@@ -154,8 +154,9 @@ class ProcessTemplateDeserializerTest {
         assertEquals("theOriginRoleText", processRelationPattern.getOriginRole());
         assertEquals("theTargetRoleText", processRelationPattern.getTargetRole());
         assertEquals(ProcessRelationRoleVisibility.BOTH, processRelationPattern.getVisibility());
-        assertEquals("EventOne", processRelationPattern.getSource().getMessageName());
-        assertEquals("aMessageDataKey", processRelationPattern.getSource().getMessageDataKey());
+        assertEquals(1, processRelationPattern.getSources().size());
+        assertEquals("EventOne", processRelationPattern.getSources().getFirst().getMessageName());
+        assertEquals("aMessageDataKey", processRelationPattern.getSources().getFirst().getMessageDataKey());
 
         assertEquals(2, template.getProcessSnapshotConditions().size());
         assertInstanceOf(ProcessCompletionProcessSnapshotCondition.class, template.getProcessSnapshotConditions().getFirst());
@@ -212,6 +213,148 @@ class ProcessTemplateDeserializerTest {
                 deserializer::toProcessTemplate);
 
         assertTrue(ex.getMessage().contains("Duplicate processRelation"), ex::getMessage);
+    }
+
+    @Test
+    void toTemplate_processRelationWithSources() {
+        ProcessTemplateDefinition processTemplateDefinition = processTemplateWithMessages("EventOne", "EventTwo");
+        ProcessRelationPatternDefinition pattern = processRelationPatternDefinition();
+        pattern.setSources(List.of(
+                processRelationSource("EventOne", "keyOne"),
+                processRelationSource("EventTwo", "keyTwo")));
+        processTemplateDefinition.setProcessRelationPatterns(List.of(pattern));
+
+        ProcessTemplate template = new ProcessTemplateDeserializer(processTemplateDefinition, "hash").toProcessTemplate();
+
+        ProcessRelationPattern processRelationPattern = template.getProcessRelationPatterns().getFirst();
+        assertThat(processRelationPattern.getSources())
+                .extracting(ProcessRelationSource::getMessageName, ProcessRelationSource::getMessageDataKey)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("EventOne", "keyOne"),
+                        org.assertj.core.groups.Tuple.tuple("EventTwo", "keyTwo"));
+        assertThat(template.getProcessRelationPatternsByMessageName("EventOne")).containsExactly(processRelationPattern);
+        assertThat(template.getProcessRelationPatternsByMessageName("EventTwo")).containsExactly(processRelationPattern);
+    }
+
+    @Test
+    void toTemplate_processRelationWithSourceAndSources_throws() {
+        ProcessTemplateDefinition processTemplateDefinition = processTemplateWithMessages("EventOne", "EventTwo");
+        ProcessRelationPatternDefinition pattern = processRelationPatternDefinition();
+        pattern.setSource(processRelationSource("EventOne", "keyOne"));
+        pattern.setSources(List.of(processRelationSource("EventTwo", "keyTwo")));
+        processTemplateDefinition.setProcessRelationPatterns(List.of(pattern));
+        ProcessTemplateDeserializer deserializer = new ProcessTemplateDeserializer(processTemplateDefinition, "hash");
+
+        assertThatThrownBy(deserializer::toProcessTemplate)
+                .isInstanceOf(TemplateDefinitionException.class)
+                .hasMessageContaining("'source' and 'sources' are mutually exclusive");
+    }
+
+    @Test
+    void toTemplate_processRelationWithoutSource_throws() {
+        ProcessTemplateDefinition processTemplateDefinition = processTemplateWithMessages("EventOne");
+        processTemplateDefinition.setProcessRelationPatterns(List.of(processRelationPatternDefinition()));
+        ProcessTemplateDeserializer deserializer = new ProcessTemplateDeserializer(processTemplateDefinition, "hash");
+
+        assertThatThrownBy(deserializer::toProcessTemplate)
+                .isInstanceOf(TemplateDefinitionException.class)
+                .hasMessageContaining("missing mandatory property 'source' or 'sources'");
+    }
+
+    @Test
+    void toTemplate_processRelationWithEmptySources_throws() {
+        ProcessTemplateDefinition processTemplateDefinition = processTemplateWithMessages("EventOne");
+        ProcessRelationPatternDefinition pattern = processRelationPatternDefinition();
+        pattern.setSources(List.of());
+        processTemplateDefinition.setProcessRelationPatterns(List.of(pattern));
+        ProcessTemplateDeserializer deserializer = new ProcessTemplateDeserializer(processTemplateDefinition, "hash");
+
+        assertThatThrownBy(deserializer::toProcessTemplate)
+                .isInstanceOf(TemplateDefinitionException.class)
+                .hasMessageContaining("missing mandatory property 'source' or 'sources'");
+    }
+
+    @Test
+    void toTemplate_processRelationWithNullEntryInSources_throws() {
+        ProcessTemplateDefinition processTemplateDefinition = processTemplateWithMessages("EventOne");
+        ProcessRelationPatternDefinition pattern = processRelationPatternDefinition();
+        List<ProcessRelationSourceDefinition> sources = new java.util.ArrayList<>();
+        sources.add(processRelationSource("EventOne", "keyOne"));
+        sources.add(null);
+        pattern.setSources(sources);
+        processTemplateDefinition.setProcessRelationPatterns(List.of(pattern));
+        ProcessTemplateDeserializer deserializer = new ProcessTemplateDeserializer(processTemplateDefinition, "hash");
+
+        assertThatThrownBy(deserializer::toProcessTemplate)
+                .isInstanceOf(TemplateDefinitionException.class)
+                .hasMessageContaining("missing mandatory property 'source' or 'sources'");
+    }
+
+    @Test
+    void toTemplate_processRelationWithDuplicateSources_throws() {
+        ProcessTemplateDefinition processTemplateDefinition = processTemplateWithMessages("EventOne");
+        ProcessRelationPatternDefinition pattern = processRelationPatternDefinition();
+        pattern.setSources(List.of(
+                processRelationSource("EventOne", "keyOne"),
+                processRelationSource("EventOne", "keyOne")));
+        processTemplateDefinition.setProcessRelationPatterns(List.of(pattern));
+        ProcessTemplateDeserializer deserializer = new ProcessTemplateDeserializer(processTemplateDefinition, "hash");
+
+        assertThatThrownBy(deserializer::toProcessTemplate)
+                .isInstanceOf(TemplateDefinitionException.class)
+                .hasMessageContaining("duplicate source with messageName 'EventOne' and messageDataKey 'keyOne'");
+    }
+
+    @Test
+    void toTemplate_processRelationWithSourcesMissingMessageDefinition_throws() {
+        ProcessTemplateDefinition processTemplateDefinition = processTemplateWithMessages("EventOne");
+        ProcessRelationPatternDefinition pattern = processRelationPatternDefinition();
+        pattern.setSources(List.of(
+                processRelationSource("EventOne", "keyOne"),
+                processRelationSource("UndeclaredEvent", "keyTwo")));
+        processTemplateDefinition.setProcessRelationPatterns(List.of(pattern));
+        ProcessTemplateDeserializer deserializer = new ProcessTemplateDeserializer(processTemplateDefinition, "hash");
+
+        assertThatThrownBy(deserializer::toProcessTemplate)
+                .isInstanceOf(TemplateDefinitionException.class)
+                .hasMessageContaining("Message 'UndeclaredEvent' referenced in process relation definition does not exists in message references");
+    }
+
+    private static ProcessTemplateDefinition processTemplateWithMessages(String... messageNames) {
+        ProcessTemplateDefinition processTemplateDefinition = new ProcessTemplateDefinition();
+        processTemplateDefinition.setName("name");
+        TaskTypeDefinition taskTypeDefinition = new TaskTypeDefinition("taskName");
+        TaskCompletionConditionDefinition completedBy = new TaskCompletionConditionDefinition();
+        completedBy.setMessage(messageNames[0]);
+        taskTypeDefinition.setCompletedBy(completedBy);
+        processTemplateDefinition.setTasks(List.of(taskTypeDefinition));
+        List<MessageReferenceDefinition> messages = new java.util.ArrayList<>();
+        for (String messageName : messageNames) {
+            MessageReferenceDefinition messageReferenceDefinition = new MessageReferenceDefinition();
+            messageReferenceDefinition.setMessageName(messageName);
+            messageReferenceDefinition.setTopicName("topic-" + messageName);
+            messageReferenceDefinition.setTriggersProcessInstantiation(true);
+            messages.add(messageReferenceDefinition);
+        }
+        processTemplateDefinition.setMessages(messages);
+        return processTemplateDefinition;
+    }
+
+    private static ProcessRelationPatternDefinition processRelationPatternDefinition() {
+        ProcessRelationPatternDefinition pattern = new ProcessRelationPatternDefinition();
+        pattern.setName("processRelation");
+        pattern.setRoleType(ProcessRelationRoleType.TARGET);
+        pattern.setOriginRole("origin role");
+        pattern.setTargetRole("target role");
+        pattern.setVisibility(ProcessRelationRoleVisibility.BOTH);
+        return pattern;
+    }
+
+    private static ProcessRelationSourceDefinition processRelationSource(String messageName, String messageDataKey) {
+        ProcessRelationSourceDefinition source = new ProcessRelationSourceDefinition();
+        source.setMessageName(messageName);
+        source.setMessageDataKey(messageDataKey);
+        return source;
     }
 
     @Test

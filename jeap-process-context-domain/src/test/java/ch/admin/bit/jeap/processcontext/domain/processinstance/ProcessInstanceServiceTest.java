@@ -440,6 +440,96 @@ class ProcessInstanceServiceTest {
     }
 
     @Test
+    void updateProcessState_processRelationPatternWithSeveralSources_savesRelationOfMatchingSource() {
+        ProcessRelationPattern pattern = ProcessRelationPattern.builder()
+                .name("myRelation")
+                .roleType(ProcessRelationRoleType.ORIGIN)
+                .originRole("originRole")
+                .targetRole("targetRole")
+                .visibility(ProcessRelationRoleVisibility.BOTH)
+                .source(ProcessRelationSource.builder()
+                        .messageName("otherEvent")
+                        .messageDataKey("otherKey")
+                        .build())
+                .source(ProcessRelationSource.builder()
+                        .messageName(DOMAIN_EVENT_NAME)
+                        .messageDataKey("dataKey")
+                        .build())
+                .build();
+        ProcessTemplate processTemplate = ProcessTemplate.builder()
+                .name(TEMPLATE_NAME)
+                .templateHash("hash")
+                .taskTypes(List.of(createStaticTaskType()))
+                .processRelationPatterns(List.of(pattern))
+                .build();
+        Message message = createMessage();
+        ProcessInstance processInstance = createProcessInstanceWithTemplate(processTemplate);
+
+        when(messageRepository.findById(message.getId()))
+                .thenReturn(Optional.of(message));
+        when(processInstanceRepository.findByOriginProcessId(ORIGIN_PROCESS_ID))
+                .thenReturn(Optional.of(processInstance));
+
+        target.handleMessage(ORIGIN_PROCESS_ID, message.getId());
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<ProcessRelation>> captor = ArgumentCaptor.forClass(List.class);
+        verify(processRelationRepository).saveAll(captor.capture());
+        List<ProcessRelation> savedRelations = captor.getValue();
+        assertThat(savedRelations).hasSize(1);
+        assertThat(savedRelations.getFirst().getName()).isEqualTo("myRelation");
+        assertThat(savedRelations.getFirst().getRelatedProcessId()).isEqualTo("dataValue");
+    }
+
+    @Test
+    void updateProcessState_severalSourcesOfSameMessageWithSameValue_savesRelationOnce() {
+        ProcessRelationPattern pattern = ProcessRelationPattern.builder()
+                .name("myRelation")
+                .roleType(ProcessRelationRoleType.ORIGIN)
+                .originRole("originRole")
+                .targetRole("targetRole")
+                .visibility(ProcessRelationRoleVisibility.BOTH)
+                .source(ProcessRelationSource.builder()
+                        .messageName(DOMAIN_EVENT_NAME)
+                        .messageDataKey("dataKey")
+                        .build())
+                .source(ProcessRelationSource.builder()
+                        .messageName(DOMAIN_EVENT_NAME)
+                        .messageDataKey("otherDataKey")
+                        .build())
+                .build();
+        ProcessTemplate processTemplate = ProcessTemplate.builder()
+                .name(TEMPLATE_NAME)
+                .templateHash("hash")
+                .taskTypes(List.of(createStaticTaskType()))
+                .processRelationPatterns(List.of(pattern))
+                .build();
+        Message message = Message.messageBuilder()
+                .messageId(Generators.timeBasedEpochGenerator().generate().toString())
+                .idempotenceId(Generators.timeBasedEpochGenerator().generate().toString())
+                .messageName(DOMAIN_EVENT_NAME)
+                .messageCreatedAt(ZonedDateTime.now())
+                .createdAt(ZonedDateTime.now())
+                .messageData(Set.of(
+                        MessageData.builder().key("dataKey").value("dataValue").templateName(TEMPLATE_NAME).build(),
+                        MessageData.builder().key("otherDataKey").value("dataValue").templateName(TEMPLATE_NAME).build()))
+                .build();
+        ProcessInstance processInstance = createProcessInstanceWithTemplate(processTemplate);
+
+        when(messageRepository.findById(message.getId()))
+                .thenReturn(Optional.of(message));
+        when(processInstanceRepository.findByOriginProcessId(ORIGIN_PROCESS_ID))
+                .thenReturn(Optional.of(processInstance));
+
+        target.handleMessage(ORIGIN_PROCESS_ID, message.getId());
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<ProcessRelation>> captor = ArgumentCaptor.forClass(List.class);
+        verify(processRelationRepository).saveAll(captor.capture());
+        assertThat(captor.getValue()).hasSize(1);
+    }
+
+    @Test
     void updateProcessState_duplicateProcessRelation_doesNotSaveAgain() {
         ProcessRelationPattern pattern = ProcessRelationPattern.builder()
                 .name("myRelation")

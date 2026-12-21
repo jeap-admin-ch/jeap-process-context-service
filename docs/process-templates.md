@@ -661,7 +661,48 @@ The following rules apply:
 When a message is correlated with the process instance, the PCS checks whether the message is declared as the
 source of a process relation pattern. If so, the message is expected to contain the declared
 `messageDataKey`, and its value is stored in the field `relatedProcessId` of the `ProcessRelation` entity,
-together with the role type, visibility and roles from the template.
+together with the role type, visibility and roles from the template. A relation that already exists for the
+process instance is not created again.
+
+### Process relations from several messages
+
+Sometimes the related process ID is contained in more than one message, and it is not known which of them the
+process will receive. Declaring one pattern per message does not help: each pattern has its own `name`, so each
+creates its own relation, and the relation is shown twice. Instead, declare a single pattern with a list of
+`sources`:
+
+```json
+"processRelationPatterns": [
+  {
+    "name": "relationToOrder",
+    "roleType": "target",
+    "originRole": "fallback text",
+    "targetRole": "fallback text",
+    "visibility": "both",
+    "sources": [
+      {
+        "messageName": "OrderPreparedEvent",
+        "messageDataKey": "orderId"
+      },
+      {
+        "messageName": "OrderFulfilledEvent",
+        "messageDataKey": "orderId"
+      }
+    ]
+  }
+]
+```
+
+All sources of a pattern create the same relation. A relation to a given related process is therefore created
+only once, whether the process receives one or all of the source messages, in any order. The sources may use
+different `messageDataKey` values.
+
+- A pattern declares either `source` or `sources`, never both; declaring both, or none, fails the template
+  validation.
+- `sources` must not be empty, and must not contain the same `messageName` and `messageDataKey` twice.
+- Every `messageName` in `sources` must be declared in the `messages` block.
+
+`source` remains the usual way to declare a pattern with a single message.
 
 ## Process completion
 

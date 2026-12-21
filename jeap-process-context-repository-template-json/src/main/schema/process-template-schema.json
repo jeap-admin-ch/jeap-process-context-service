@@ -303,6 +303,13 @@
         "source": {
           "type": "object",
           "$ref": "#/definitions/processRelationSource"
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/processRelationSource"
+          }
         }
       },
       "additionalProperties": false,
@@ -311,8 +318,15 @@
         "roleType",
         "originRole",
         "targetRole",
-        "visibility",
-        "source"
+        "visibility"
+      ],
+      "oneOf": [
+        {
+          "required": ["source"]
+        },
+        {
+          "required": ["sources"]
+        }
       ]
     },
     "processRelationSource": {

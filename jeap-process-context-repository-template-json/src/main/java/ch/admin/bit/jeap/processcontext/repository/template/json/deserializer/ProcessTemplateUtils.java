@@ -71,7 +71,8 @@ class ProcessTemplateUtils {
     static void validateMessageName(List<MessageReferenceDefinition> events,
                                     List<ProcessRelationPatternDefinition> processRelationPatternDefinitions) {
         Set<String> messageNamesFromProcessRelationPattern = processRelationPatternDefinitions.stream()
-                .map(processRelationPatternDefinition -> processRelationPatternDefinition.getSource().getMessageName())
+                .flatMap(processRelationPatternDefinition -> processRelationSources(processRelationPatternDefinition).stream())
+                .map(ProcessRelationSourceDefinition::getMessageName)
                 .collect(toSet());
 
         Set<String> messageNamesFormMessages = events.stream()
@@ -82,6 +83,20 @@ class ProcessTemplateUtils {
                 throw TemplateDefinitionException.messageNameDoesNotExistProcessRelations(messageNameProcessRelation);
             }
         });
+    }
+
+    /**
+     * Returns the sources of a process relation pattern, declared either as a single {@code source} or as a
+     * list of {@code sources}.
+     */
+    static List<ProcessRelationSourceDefinition> processRelationSources(ProcessRelationPatternDefinition processRelationPatternDefinition) {
+        if (processRelationPatternDefinition.getSources() != null) {
+            return processRelationPatternDefinition.getSources();
+        }
+        if (processRelationPatternDefinition.getSource() != null) {
+            return List.of(processRelationPatternDefinition.getSource());
+        }
+        return List.of();
     }
 
     static void validateProcessDataKey(List<ProcessDataDefinition> processDataDefinitions, String processDataKey) {

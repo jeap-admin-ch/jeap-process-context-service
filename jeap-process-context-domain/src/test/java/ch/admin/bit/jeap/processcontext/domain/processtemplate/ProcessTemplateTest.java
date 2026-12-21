@@ -78,6 +78,30 @@ class ProcessTemplateTest {
     }
 
     @Test
+    void getProcessRelationPatternsByMessageName_patternWithSeveralSources_returnsPatternForEachSourceMessageOnce() {
+        ProcessRelationPattern pattern = ProcessRelationPattern.builder()
+                .name("relationWithSeveralSources")
+                .roleType(ProcessRelationRoleType.TARGET)
+                .originRole("origin")
+                .targetRole("target")
+                .visibility(ProcessRelationRoleVisibility.BOTH)
+                .source(ProcessRelationSource.builder().messageName("first").messageDataKey("key1").build())
+                .source(ProcessRelationSource.builder().messageName("second").messageDataKey("key1").build())
+                .source(ProcessRelationSource.builder().messageName("second").messageDataKey("key2").build())
+                .build();
+        ProcessTemplate template = ProcessTemplate.builder()
+                .name("templateWithSeveralSources")
+                .templateHash("hash")
+                .taskTypes(processTemplate.getTaskTypes())
+                .processRelationPatterns(List.of(pattern))
+                .build();
+
+        assertEquals(List.of(pattern), template.getProcessRelationPatternsByMessageName("first"));
+        assertEquals(List.of(pattern), template.getProcessRelationPatternsByMessageName("second"));
+        assertEquals(2, pattern.getSourcesByMessageName("second").size());
+    }
+
+    @Test
     void getProcessRelationPatternsByMessageName_nonMatchingName_returnsEmptyList() {
         List<ProcessRelationPattern> result = processTemplate.getProcessRelationPatternsByMessageName("unknownMessage");
         assertTrue(result.isEmpty());

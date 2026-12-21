@@ -527,7 +527,6 @@ public class ProcessTemplateDeserializer {
         String originRole = processRelationPatternDefinition.getOriginRole();
         String targetRole = processRelationPatternDefinition.getTargetRole();
         ProcessRelationRoleVisibility visibility = processRelationPatternDefinition.getVisibility();
-        ProcessRelationSourceDefinition source = processRelationPatternDefinition.getSource();
 
         if (!hasText(name)) {
             throw TemplateDefinitionException.emptyProcessRelationProperty("name");
@@ -549,18 +548,7 @@ public class ProcessTemplateDeserializer {
             throw TemplateDefinitionException.emptyProcessRelationVisibility();
         }
 
-        if (source == null) {
-            throw TemplateDefinitionException.emptyProcessRelationSource();
-        }
-
-        if (!hasText(source.getMessageName())) {
-            throw TemplateDefinitionException.emptyProcessRelationProperty("messageName");
-        }
-
-        if (!hasText(source.getMessageDataKey())) {
-            throw TemplateDefinitionException.emptyProcessRelationProperty("messageDataKey");
-        }
-
+        List<ProcessRelationSource> sources = toProcessRelationSources(processRelationPatternDefinition);
 
         return ProcessRelationPattern.builder()
                 .name(name)
@@ -568,11 +556,40 @@ public class ProcessTemplateDeserializer {
                 .originRole(originRole)
                 .targetRole(targetRole)
                 .visibility(visibility)
-                .source(ProcessRelationSource.builder()
-                        .messageName(source.getMessageName())
-                        .messageDataKey(source.getMessageDataKey())
-                        .build())
+                .sources(sources)
                 .build();
+    }
+
+    private static List<ProcessRelationSource> toProcessRelationSources(ProcessRelationPatternDefinition processRelationPatternDefinition) {
+        String name = processRelationPatternDefinition.getName();
+        ProcessRelationSourceDefinition source = processRelationPatternDefinition.getSource();
+        List<ProcessRelationSourceDefinition> sources = processRelationPatternDefinition.getSources();
+
+        if (source != null && sources != null) {
+            throw TemplateDefinitionException.processRelationSourceAndSources(name);
+        }
+        if (source == null && (sources == null || sources.isEmpty() || sources.stream().anyMatch(Objects::isNull))) {
+            throw TemplateDefinitionException.emptyProcessRelationSource(name);
+        }
+
+        List<ProcessRelationSource> processRelationSources = new ArrayList<>();
+        for (ProcessRelationSourceDefinition sourceDefinition : ProcessTemplateUtils.processRelationSources(processRelationPatternDefinition)) {
+            if (!hasText(sourceDefinition.getMessageName())) {
+                throw TemplateDefinitionException.emptyProcessRelationProperty("messageName");
+            }
+            if (!hasText(sourceDefinition.getMessageDataKey())) {
+                throw TemplateDefinitionException.emptyProcessRelationProperty("messageDataKey");
+            }
+            ProcessRelationSource processRelationSource = ProcessRelationSource.builder()
+                    .messageName(sourceDefinition.getMessageName())
+                    .messageDataKey(sourceDefinition.getMessageDataKey())
+                    .build();
+            if (processRelationSources.contains(processRelationSource)) {
+                throw TemplateDefinitionException.duplicateProcessRelationSource(name, processRelationSource.getMessageName(), processRelationSource.getMessageDataKey());
+            }
+            processRelationSources.add(processRelationSource);
+        }
+        return processRelationSources;
     }
 
     private List<ProcessSnapshotCondition> processSnapshotConditions() {

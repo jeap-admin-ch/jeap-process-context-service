@@ -13,6 +13,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static java.util.stream.Collectors.groupingBy;
+import static java.util.stream.Collectors.mapping;
+import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toMap;
 
 @ToString(onlyExplicitlyIncluded = true)
@@ -88,7 +90,11 @@ public final class ProcessTemplate {
         }
         this.processRelationPatterns = Objects.requireNonNullElseGet(processRelationPatterns, List::of);
         this.processRelationPatternsByMessageName = this.processRelationPatterns.stream()
-                .collect(groupingBy(pattern -> pattern.getSource().getMessageName()));
+                .flatMap(pattern -> pattern.getSources().stream()
+                        .map(ProcessRelationSource::getMessageName)
+                        .distinct()
+                        .map(messageName -> Map.entry(messageName, pattern)))
+                .collect(groupingBy(Map.Entry::getKey, mapping(Map.Entry::getValue, toList())));
         this.processSnapshotConditions = processSnapshotConditions != null ? processSnapshotConditions : List.of();
         this.anyEventCorrelatedByProcessData = this.messageReferences.stream()
                 .anyMatch(ref -> ref.getCorrelatedByProcessData() != null);

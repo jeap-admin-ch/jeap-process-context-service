@@ -182,6 +182,41 @@ class ProcessInstanceWithProcessReferenceIT extends ProcessInstanceMockS3ITBase 
         assertProcessInstanceHasNumberOfProcessReference(originProcessIdProcessE, 1);
     }
 
+    @Test
+    @WithAuthentication("viewAndCreateRoleToken")
+    void testProcessRelationWithSeveralSources_createdOnlyOnce() {
+        // Process F declares one process relation pattern fed by Test6Event and Test1Event
+        String originProcessIdF = "process-f";
+        createProcess(originProcessIdF, "processRelationsF", "F");
+        String originProcessIdProcessB = "process-b";
+        createProcess(originProcessIdProcessB, "processRelationsB", "B");
+
+        // Both messages contain the ID of process B
+        createAndSendTestEvent6(originProcessIdF, originProcessIdProcessB);
+        Test1Event event1 = Test1EventBuilder.createForProcessId(originProcessIdF)
+                .taskIds("taskId1")
+                .someField(originProcessIdProcessB)
+                .build();
+        sendSync("topic.test1", event1);
+
+        assertProcessInstanceCompleted(originProcessIdF);
+        // Test2Event, Test6Event and Test1Event have been processed
+        Awaitility.await()
+                .pollInSameThread()
+                .atMost(TIMEOUT)
+                .until(() -> getMessages(originProcessIdF).size() == 3);
+
+        ProcessRelationDTO expectedDtoProcessF = ProcessRelationDTO.builder()
+                .processName(simulateTranslateService("processRelationsB"))
+                .relation(simulateTranslateService("processRelationsF.processRelationOrigin.targetRole"))
+                .processState("STARTED")
+                .processId(originProcessIdProcessB)
+                .build();
+        assertProcessInstanceHasProcessReference(originProcessIdF, expectedDtoProcessF);
+        assertProcessInstanceHasNumberOfProcessReference(originProcessIdF, 1);
+        assertProcessInstanceHasNumberOfProcessReference(originProcessIdProcessB, 1);
+    }
+
     private void createAndSendTestEvent1(String originProcessId) {
         Test1Event event1 = Test1EventBuilder.createForProcessId(originProcessId)
                 .taskIds("taskId1")

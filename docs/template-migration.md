@@ -89,6 +89,14 @@ adding a template task starts new work in the business services.
 | New relation pattern           | No action — the relation is created from now on         |
 | Relation pattern deleted       | No action — existing relations remain                   |
 
+### Process relations
+
+| Change in the process template                    | Migration rule                                                                                  |
+|---------------------------------------------------|-------------------------------------------------------------------------------------------------|
+| New process relation pattern, or source added     | No action — the process relation is created from now on                                         |
+| Process relation pattern deleted, or source removed | No action — existing process relations remain                                                 |
+| Several patterns merged into one with `sources`   | No action — existing process relations of the removed patterns remain, so processes that already have them keep showing both |
+
 ## Specific migration rules
 
 For tasks that remain in `UNKNOWN` after automated migration and completion evaluation, the project
