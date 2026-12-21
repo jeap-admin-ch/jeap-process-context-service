@@ -102,7 +102,7 @@ adding a template task starts new work in the business services.
 
 Existing process relations keep the name of the pattern that created them. The PCS translates their roles with
 the keys `<process-name>.<relation-name>.originRole` and `.targetRole` from the message bundles (see
-[Translations](process-templates.md#translations)), also when the pattern no longer exists in the template.
+[Internationalization](process-templates.md#internationalization)), also when the pattern no longer exists in the template.
 The template validation at startup only checks the translations of the patterns still in the template, so a
 missing key of a removed pattern is not detected then. It fails later: the process relations REST endpoint
 and the snapshot creation of every process instance that has such a relation fail with
