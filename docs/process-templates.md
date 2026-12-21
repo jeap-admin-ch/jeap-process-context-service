@@ -704,6 +704,10 @@ different `messageDataKey` values.
 
 `source` remains the usual way to declare a pattern with a single message.
 
+When replacing existing patterns by one pattern with `sources`, keep the name of one of them and the
+translations of the others; see
+[Translations of removed process relation patterns](template-migration.md#translations-of-removed-process-relation-patterns).
+
 ## Process completion
 
 When a process is created it is in the state `started`. When certain conditions are fulfilled it changes to
