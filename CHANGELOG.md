@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [31.3.0] - 2026-12-31
+
+### Dependencies
+- **ch.admin.bit.jeap:jeap-spring-boot-parent**: 44.6.0 → 44.7.0 (minor)
+- **systeminformation**: 6.5.1 → 6.6.1 (minor)
+- **ng-mocks**: 14.18.7 → 14.19.0 (minor)
+
 ## [31.2.1] - 2026-12-31
 
 ### Fixed
