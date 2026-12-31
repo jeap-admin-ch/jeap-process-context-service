@@ -6,6 +6,8 @@ import ch.admin.bit.jeap.processcontext.adapter.kafka.TopicConfiguration;
 import ch.admin.bit.jeap.processcontext.domain.port.InternalMessageProducer;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.avro.specific.SpecificRecord;
+import org.apache.kafka.common.KafkaException;
+import org.apache.kafka.common.errors.SerializationException;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.SendResult;
 import org.springframework.stereotype.Component;
@@ -62,8 +64,12 @@ class InternalKafkaMessageProducer implements InternalMessageProducer {
             throw new KafkaProducerException("Cannot send event", e);
         } catch (ExecutionException e) {
             throw new KafkaProducerException("Cannot send event", e);
-        } catch (RuntimeException e) {
+        } catch (IllegalStateException | KafkaException | org.springframework.kafka.KafkaException e) {
             // send() fails synchronously e.g. if the producer has already been closed during a shutdown
+            if (e instanceof SerializationException) {
+                // Sending the same message again would fail again
+                throw e;
+            }
             throw new KafkaProducerException("Cannot send event", e);
         }
     }

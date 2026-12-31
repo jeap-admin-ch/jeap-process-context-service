@@ -29,7 +29,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Creates the listener containers for the domain messages referenced by the process templates. The containers are
  * not Spring beans, so this factory takes part in the Spring lifecycle on their behalf: they stop in the same phase
  * as the {@code @KafkaListener} containers, i.e. before the producer factories close their producers. A message that
- * is being processed during shutdown can therefore still publish its internal events.
+ * is being processed during shutdown can therefore still publish its events.
  */
 @Component
 @Slf4j
@@ -103,6 +103,10 @@ public class KafkaMessageConsumerFactory implements MessageConsumerFactory, Smar
         // Set a unique group ID per topic/event pair, in case the same topic is consumed by multiple listeners with
         // different events. Otherwise, they would share the topic offset and records would be distributed among listeners.
         container.getContainerProperties().setGroupId(appName + "_" + topicName + "_" + eventName);
+        // On shutdown, stop after the record being processed instead of processing the rest of the poll first, which
+        // could take longer than the shutdown phase timeout. The unprocessed records are not acknowledged and will be
+        // delivered again.
+        container.getContainerProperties().setStopImmediate(true);
         container.setupMessageListener(messageListener);
         container.start();
 

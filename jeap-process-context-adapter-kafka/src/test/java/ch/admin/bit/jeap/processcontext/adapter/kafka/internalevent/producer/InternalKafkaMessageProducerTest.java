@@ -6,6 +6,7 @@ import ch.admin.bit.jeap.processcontext.adapter.kafka.TopicConfiguration;
 import ch.admin.bit.jeap.processcontext.internal.event.key.ProcessContextProcessIdKey;
 import ch.admin.bit.jeap.processcontext.internal.event.outdated.ProcessContextOutdatedEvent;
 import org.apache.avro.specific.SpecificRecord;
+import org.apache.kafka.common.errors.SerializationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -114,5 +115,17 @@ class InternalKafkaMessageProducerTest {
                 .isInstanceOf(KafkaProducerException.class)
                 .hasMessageContaining("Cannot send event")
                 .hasCauseInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void produceProcessContextOutdatedEventSynchronously_whenSerializationFails_shouldNotWrapException() {
+        when(topicConfiguration.getProcessOutdatedInternal()).thenReturn(TOPIC_NAME);
+        when(internalMessageFactory.key(PROCESS_ID)).thenReturn(processIdKey);
+        when(internalMessageFactory.processContextOutdatedEvent(PROCESS_ID, MESSSAGE_ID, EVENT_NAME, IDEMPOTENCE_ID)).thenReturn(outdatedEvent);
+        when(internalKafkaTemplate.send(eq(TOPIC_NAME), any(), any()))
+                .thenThrow(new SerializationException("Can't serialize data"));
+
+        assertThatThrownBy(() -> producer.produceProcessContextOutdatedEventSynchronously(PROCESS_ID, MESSSAGE_ID, EVENT_NAME, IDEMPOTENCE_ID))
+                .isInstanceOf(SerializationException.class);
     }
 }

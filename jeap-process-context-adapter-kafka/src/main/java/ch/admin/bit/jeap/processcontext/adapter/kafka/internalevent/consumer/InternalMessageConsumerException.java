@@ -47,8 +47,8 @@ public class InternalMessageConsumerException extends RuntimeException implement
             );
         }
         if (KafkaProducerException.isCauseOf(e)) {
-            return new InternalMessageConsumerException("INTERNAL_EVENT_NOT_SENT",
-                    "An internal event could not be sent",
+            return new InternalMessageConsumerException("EVENT_NOT_SENT",
+                    "An event could not be sent",
                     Temporality.TEMPORARY,
                     e
             );

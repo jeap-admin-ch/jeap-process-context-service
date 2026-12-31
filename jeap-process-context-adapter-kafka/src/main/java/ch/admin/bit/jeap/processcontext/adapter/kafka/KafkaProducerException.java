@@ -5,8 +5,9 @@ import java.util.IdentityHashMap;
 import java.util.Set;
 
 /**
- * An internal event could not be published, e.g. because the producer was closed during a shutdown or the broker was
- * not available. The Kafka consumers report a message that failed with this exception as a temporary error.
+ * An event published by the PCS (an internal event or a process event) could not be sent, e.g. because the producer
+ * was closed during a shutdown or the broker was not available. The Kafka consumers report a message that failed with
+ * this exception as a temporary error.
  */
 public class KafkaProducerException extends RuntimeException {
     public KafkaProducerException(String message, Throwable cause) {

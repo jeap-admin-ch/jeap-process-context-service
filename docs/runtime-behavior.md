@@ -195,11 +195,12 @@ Temporary failures are resubmitted by the Error Handling Service; permanent ones
 | Task cannot be planned                                       | Permanent                      |
 | `org.springframework.dao.TransientDataAccessException`       | Temporary                      |
 | `org.apache.kafka.common.errors.RetriableException`          | Temporary                      |
-| Internal event could not be sent (`KafkaProducerException`)  | Temporary                      |
+| Event could not be sent (`KafkaProducerException`)           | Temporary                      |
 | Everything else                                              | Resolved by jEAP Messaging     |
 
-Failures of incoming business messages (`KafkaEventListenerException`) are temporary if an internal event could not
-be sent (`KafkaProducerException`, also when it is wrapped). All other failures are resolved by jEAP Messaging.
+Failures of incoming business messages (`KafkaEventListenerException`) are temporary if an event the PCS publishes,
+internal or not, could not be sent (`KafkaProducerException`, also when it is wrapped; error code `EVENT_NOT_SENT`).
+A message that cannot be serialized is not a temporary failure. All other failures are resolved by jEAP Messaging.
 Its default exception temporality resolver classifies known transient errors as temporary. From jEAP Messaging
 19.23.0 on, this includes a database failover with the AWS Advanced JDBC Wrapper (`FailoverSuccessSQLException`,
 SQLState `08S02`), also when it is wrapped, e.g. in a `DataAccessResourceFailureException`. Other connection

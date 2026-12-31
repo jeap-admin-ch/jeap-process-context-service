@@ -8,6 +8,7 @@ import ch.admin.bit.jme.test.JmeSimpleTestEvent;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.kafka.listener.AcknowledgingMessageListener;
 import org.springframework.kafka.listener.ConcurrentMessageListenerContainer;
 import org.springframework.kafka.test.utils.ContainerTestUtils;
@@ -26,6 +27,9 @@ class KafkaMessageConsumerFactoryIT extends KafkaAdapterIntegrationTestBase {
 
     @Autowired
     private KafkaMessageConsumerFactory kafkaMessageConsumerFactory;
+
+    @Autowired
+    private ConfigurableApplicationContext applicationContext;
 
     @Test
     void startConsumer() {
@@ -55,6 +59,26 @@ class KafkaMessageConsumerFactoryIT extends KafkaAdapterIntegrationTestBase {
                 .atMost(Duration.ofSeconds(30))
                 .until(() -> receivedEvent.get() != null);
         assertEquals(event.getIdentity().getId(), receivedEvent.get().getIdentity().getId());
+    }
+
+    @Test
+    void contextStop_stopsConsumersAndContextStart_restartsThem() {
+        AcknowledgingMessageListener<AvroMessageKey, AvroMessage> listener = (data, ack) -> ack.acknowledge();
+        // Own event name, hence own consumer group: this consumer does not take records from the one in startConsumer()
+        ConcurrentMessageListenerContainer<AvroMessageKey, AvroMessage> container =
+                ReflectionTestUtils.invokeMethod(kafkaMessageConsumerFactory, "startConsumer", TOPIC_NAME, "LifecycleTestEvent", null, listener);
+        assertThat(container).isNotNull();
+        assertThat(container.getContainerProperties().isStopImmediate()).isTrue();
+
+        applicationContext.stop();
+
+        assertThat(container.isRunning()).isFalse();
+        assertThat(kafkaMessageConsumerFactory.isRunning()).isFalse();
+
+        applicationContext.start();
+
+        assertThat(container.isRunning()).isTrue();
+        assertThat(kafkaMessageConsumerFactory.isRunning()).isTrue();
     }
 
     private static JmeSimpleTestEvent createDomainEvent() {

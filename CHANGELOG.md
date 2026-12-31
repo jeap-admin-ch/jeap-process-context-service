@@ -8,10 +8,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [31.2.1] - 2026-12-31
 
 ### Fixed
-- Stop the consumers of the template messages before the Kafka producers on shutdown. A message processed during
-  shutdown failed permanently because its internal event could not be sent on the closed producer.
-- Report a message whose internal event could not be sent as a temporary failure, so the Error Handling Service
-  resubmits it.
+- Stop the consumers of the template messages before the Kafka producers on shutdown, after the message being
+  processed. A message processed during shutdown failed permanently because its internal event could not be sent on
+  the closed producer.
+- Report a message whose event could not be sent as a temporary failure (`EVENT_NOT_SENT`), so the Error Handling
+  Service resubmits it.
 
 ## [31.2.0] - 2026-12-30
 

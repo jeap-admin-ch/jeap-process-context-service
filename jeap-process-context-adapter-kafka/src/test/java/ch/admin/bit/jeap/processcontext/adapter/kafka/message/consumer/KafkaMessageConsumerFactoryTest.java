@@ -14,6 +14,7 @@ import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.core.DefaultKafkaProducerFactory;
+import org.springframework.kafka.listener.AbstractMessageListenerContainer;
 import org.springframework.kafka.listener.ConcurrentMessageListenerContainer;
 import org.springframework.kafka.listener.ContainerProperties;
 
@@ -161,9 +162,22 @@ class KafkaMessageConsumerFactoryTest {
     }
 
     @Test
-    void getPhase_stopsBeforeProducerFactories() {
+    void start_doesNotRestartRunningContainers() {
+        KafkaMessageConsumerFactory factory = new KafkaMessageConsumerFactory("appName", kafkaProperties, beanFactory, processContextKafkaConfiguration);
+        factory.start();
+        ConcurrentMessageListenerContainer<?, ?> container = startConsumerWithMockedContainer(factory, "topicA");
+        when(container.isRunning()).thenReturn(true);
+
+        factory.start();
+
+        verify(container, times(1)).start();
+    }
+
+    @Test
+    void getPhase_stopsWithListenerContainersBeforeProducerFactories() {
         KafkaMessageConsumerFactory factory = new KafkaMessageConsumerFactory("appName", kafkaProperties, beanFactory, processContextKafkaConfiguration);
 
+        assertThat(factory.getPhase()).isEqualTo(AbstractMessageListenerContainer.DEFAULT_PHASE);
         // Spring stops lifecycle beans with a higher phase first
         assertThat(factory.getPhase()).isGreaterThan(new DefaultKafkaProducerFactory<>(Map.of()).getPhase());
     }

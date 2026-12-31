@@ -36,7 +36,7 @@ class KafkaEventListenerExceptionTest {
     }
 
     @Test
-    void from_internalEventNotSent_isTemporary() {
+    void from_eventNotSent_isTemporary() {
         KafkaProducerException producerException = new KafkaProducerException("Cannot send event",
                 new IllegalStateException("Cannot perform operation after producer has been closed"));
 
@@ -44,6 +44,6 @@ class KafkaEventListenerExceptionTest {
                 new RuntimeException("Failed processing message", producerException));
 
         assertThat(result.getTemporality()).isEqualTo(Temporality.TEMPORARY);
-        assertThat(result.getErrorCode()).isEqualTo("INTERNAL_EVENT_NOT_SENT");
+        assertThat(result.getErrorCode()).isEqualTo("EVENT_NOT_SENT");
     }
 }

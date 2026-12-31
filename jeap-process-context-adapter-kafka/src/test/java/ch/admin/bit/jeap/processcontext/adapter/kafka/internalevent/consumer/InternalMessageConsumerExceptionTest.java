@@ -70,11 +70,11 @@ class InternalMessageConsumerExceptionTest {
     }
 
     @Test
-    void from_internalEventNotSent_isTemporary() {
+    void from_eventNotSent_isTemporary() {
         InternalMessageConsumerException result = InternalMessageConsumerException.from(
                 new KafkaProducerException("Cannot send event", new IllegalStateException("producer closed")));
 
         assertThat(result.getTemporality()).isEqualTo(Temporality.TEMPORARY);
-        assertThat(result.getErrorCode()).isEqualTo("INTERNAL_EVENT_NOT_SENT");
+        assertThat(result.getErrorCode()).isEqualTo("EVENT_NOT_SENT");
     }
 }

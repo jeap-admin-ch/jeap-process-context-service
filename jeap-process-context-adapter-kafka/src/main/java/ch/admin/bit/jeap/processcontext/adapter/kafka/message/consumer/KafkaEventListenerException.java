@@ -14,8 +14,8 @@ public class KafkaEventListenerException extends MessageHandlerException {
     // Otherwise, the temporality is resolved by jEAP messaging; unresolved failures are handled as permanent
     public static KafkaEventListenerException from(Exception e) {
         if (KafkaProducerException.isCauseOf(e)) {
-            return new KafkaEventListenerException("INTERNAL_EVENT_NOT_SENT",
-                    "An internal event could not be sent",
+            return new KafkaEventListenerException("EVENT_NOT_SENT",
+                    "An event could not be sent",
                     Temporality.TEMPORARY, e
             );
         }
