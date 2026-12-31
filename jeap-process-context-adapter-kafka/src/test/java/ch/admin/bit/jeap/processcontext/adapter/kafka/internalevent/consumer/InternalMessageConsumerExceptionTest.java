@@ -2,6 +2,7 @@ package ch.admin.bit.jeap.processcontext.adapter.kafka.internalevent.consumer;
 
 import ch.admin.bit.jeap.messaging.avro.errorevent.MessageHandlerExceptionInformation.Temporality;
 import ch.admin.bit.jeap.messaging.kafka.errorhandling.DefaultExceptionTemporalityResolver;
+import ch.admin.bit.jeap.processcontext.adapter.kafka.KafkaProducerException;
 import org.apache.kafka.common.errors.TimeoutException;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessResourceFailureException;
@@ -66,5 +67,14 @@ class InternalMessageConsumerExceptionTest {
 
         assertThat(result.getTemporality()).isEqualTo(Temporality.TEMPORARY);
         assertThat(result.getErrorCode()).isEqualTo("TRANSIENT_KAFKA_EXCEPTION");
+    }
+
+    @Test
+    void from_internalEventNotSent_isTemporary() {
+        InternalMessageConsumerException result = InternalMessageConsumerException.from(
+                new KafkaProducerException("Cannot send event", new IllegalStateException("producer closed")));
+
+        assertThat(result.getTemporality()).isEqualTo(Temporality.TEMPORARY);
+        assertThat(result.getErrorCode()).isEqualTo("INTERNAL_EVENT_NOT_SENT");
     }
 }

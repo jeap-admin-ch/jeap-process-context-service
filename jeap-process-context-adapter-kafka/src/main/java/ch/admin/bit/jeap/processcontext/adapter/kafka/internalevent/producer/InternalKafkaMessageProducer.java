@@ -52,8 +52,8 @@ class InternalKafkaMessageProducer implements InternalMessageProducer {
     }
 
     private void sendSynchronously(String topicName, String originProcessId, AvroMessage message) {
+        SpecificRecord key = internalMessageFactory.key(originProcessId);
         try {
-            SpecificRecord key = internalMessageFactory.key(originProcessId);
             internalKafkaTemplate
                     .send(topicName, key, message)
                     .get();
@@ -61,6 +61,9 @@ class InternalKafkaMessageProducer implements InternalMessageProducer {
             Thread.currentThread().interrupt();
             throw new KafkaProducerException("Cannot send event", e);
         } catch (ExecutionException e) {
+            throw new KafkaProducerException("Cannot send event", e);
+        } catch (RuntimeException e) {
+            // send() fails synchronously e.g. if the producer has already been closed during a shutdown
             throw new KafkaProducerException("Cannot send event", e);
         }
     }

@@ -101,4 +101,18 @@ class InternalKafkaMessageProducerTest {
                 .hasMessageContaining("Cannot send event")
                 .hasCauseInstanceOf(ExecutionException.class);
     }
+
+    @Test
+    void produceProcessContextOutdatedEventSynchronously_whenProducerClosed_shouldThrowKafkaProducerException() {
+        when(topicConfiguration.getProcessOutdatedInternal()).thenReturn(TOPIC_NAME);
+        when(internalMessageFactory.key(PROCESS_ID)).thenReturn(processIdKey);
+        when(internalMessageFactory.processContextOutdatedEvent(PROCESS_ID, MESSSAGE_ID, EVENT_NAME, IDEMPOTENCE_ID)).thenReturn(outdatedEvent);
+        when(internalKafkaTemplate.send(eq(TOPIC_NAME), any(), any()))
+                .thenThrow(new IllegalStateException("Cannot perform operation after producer has been closed"));
+
+        assertThatThrownBy(() -> producer.produceProcessContextOutdatedEventSynchronously(PROCESS_ID, MESSSAGE_ID, EVENT_NAME, IDEMPOTENCE_ID))
+                .isInstanceOf(KafkaProducerException.class)
+                .hasMessageContaining("Cannot send event")
+                .hasCauseInstanceOf(IllegalStateException.class);
+    }
 }

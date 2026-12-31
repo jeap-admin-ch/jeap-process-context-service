@@ -27,6 +27,15 @@ Kafka partition assignment serializes internal updates per process instance. See
 [Template migration](template-migration.md) for instances that span template changes and
 [Configuration](configuration.md) for the required infrastructure settings.
 
+### Shutdown
+
+On shutdown, the PCS stops its Kafka consumers before the Kafka producers: the consumers of the business messages
+referenced by the templates stop in the same lifecycle phase as the other listener containers. A
+message that is being processed is completed, including the internal events it publishes, before the producers are
+closed. The time a phase may take is limited by `spring.lifecycle.timeout-per-shutdown-phase` (default 30 seconds).
+If an internal event cannot be sent anyway, the message is reported to the Error Handling Service as a temporary
+failure and resubmitted (see [Error handling](runtime-behavior.md#error-handling)).
+
 ## Scaling
 
 The PCS has to be multi-instance capable: operating the application is the responsibility of the teams, and

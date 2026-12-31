@@ -7,15 +7,18 @@ import ch.admin.bit.jeap.processcontext.domain.message.MessageReceiver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
+import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.listener.ConcurrentMessageListenerContainer;
 import org.springframework.kafka.listener.ContainerProperties;
 
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -113,4 +116,72 @@ class KafkaMessageConsumerFactoryTest {
         assertThat(exception.getCause()).isInstanceOf(ClassCastException.class);
     }
 
+    @Test
+    void stop_withCallback_runsCallbackOnlyAfterAllContainersStopped() {
+        KafkaMessageConsumerFactory factory = new KafkaMessageConsumerFactory("appName", kafkaProperties, beanFactory, processContextKafkaConfiguration);
+        factory.start();
+        ConcurrentMessageListenerContainer<?, ?> first = startConsumerWithMockedContainer(factory, "topicA");
+        ConcurrentMessageListenerContainer<?, ?> second = startConsumerWithMockedContainer(factory, "topicB");
+        AtomicBoolean callbackRun = new AtomicBoolean();
+
+        factory.stop(() -> callbackRun.set(true));
+
+        Runnable firstStopped = captureStopCallback(first);
+        Runnable secondStopped = captureStopCallback(second);
+        assertThat(factory.isRunning()).isFalse();
+        firstStopped.run();
+        assertThat(callbackRun).isFalse();
+        secondStopped.run();
+        assertThat(callbackRun).isTrue();
+    }
+
+    @Test
+    void stop_withCallbackAndNoContainers_runsCallback() {
+        KafkaMessageConsumerFactory factory = new KafkaMessageConsumerFactory("appName", kafkaProperties, beanFactory, processContextKafkaConfiguration);
+        factory.start();
+        AtomicBoolean callbackRun = new AtomicBoolean();
+
+        factory.stop(() -> callbackRun.set(true));
+
+        assertThat(callbackRun).isTrue();
+    }
+
+    @Test
+    void start_afterStop_restartsStoppedContainers() {
+        KafkaMessageConsumerFactory factory = new KafkaMessageConsumerFactory("appName", kafkaProperties, beanFactory, processContextKafkaConfiguration);
+        // Spring starts the lifecycle beans before the consumers are started on ApplicationStartedEvent
+        factory.start();
+        ConcurrentMessageListenerContainer<?, ?> container = startConsumerWithMockedContainer(factory, "topicA");
+        factory.stop();
+
+        factory.start();
+
+        verify(container, times(2)).start();
+        assertThat(factory.isRunning()).isTrue();
+    }
+
+    @Test
+    void getPhase_stopsBeforeProducerFactories() {
+        KafkaMessageConsumerFactory factory = new KafkaMessageConsumerFactory("appName", kafkaProperties, beanFactory, processContextKafkaConfiguration);
+
+        // Spring stops lifecycle beans with a higher phase first
+        assertThat(factory.getPhase()).isGreaterThan(new DefaultKafkaProducerFactory<>(Map.of()).getPhase());
+    }
+
+    @SuppressWarnings("unchecked")
+    private ConcurrentMessageListenerContainer<?, ?> startConsumerWithMockedContainer(KafkaMessageConsumerFactory factory, String topicName) {
+        var mockedContainerFactory = mock(ConcurrentKafkaListenerContainerFactory.class);
+        var mockedContainer = mock(ConcurrentMessageListenerContainer.class);
+        when(mockedContainerFactory.createContainer(topicName)).thenReturn(mockedContainer);
+        when(mockedContainer.getContainerProperties()).thenReturn(mock(ContainerProperties.class));
+        when(beanFactory.getBean("kafkaListenerContainerFactory")).thenReturn(mockedContainerFactory);
+        factory.startConsumer(topicName, "messageName", null, mock(MessageReceiver.class));
+        return mockedContainer;
+    }
+
+    private static Runnable captureStopCallback(ConcurrentMessageListenerContainer<?, ?> container) {
+        ArgumentCaptor<Runnable> callback = ArgumentCaptor.forClass(Runnable.class);
+        verify(container).stop(callback.capture());
+        return callback.getValue();
+    }
 }

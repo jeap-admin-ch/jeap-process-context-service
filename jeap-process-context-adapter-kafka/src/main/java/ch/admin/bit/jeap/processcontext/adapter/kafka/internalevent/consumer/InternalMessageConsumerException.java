@@ -1,6 +1,7 @@
 package ch.admin.bit.jeap.processcontext.adapter.kafka.internalevent.consumer;
 
 import ch.admin.bit.jeap.messaging.avro.errorevent.MessageHandlerExceptionInformation;
+import ch.admin.bit.jeap.processcontext.adapter.kafka.KafkaProducerException;
 import ch.admin.bit.jeap.processcontext.domain.processinstance.NotFoundException;
 import ch.admin.bit.jeap.processcontext.domain.processinstance.TaskPlanningException;
 import lombok.Getter;
@@ -41,6 +42,13 @@ public class InternalMessageConsumerException extends RuntimeException implement
         if (e instanceof TransientDataAccessException) {
             return new InternalMessageConsumerException("TRANSIENT_DATA_ACCESS_EXCEPTION",
                     "Transient data access exception occurred",
+                    Temporality.TEMPORARY,
+                    e
+            );
+        }
+        if (KafkaProducerException.isCauseOf(e)) {
+            return new InternalMessageConsumerException("INTERNAL_EVENT_NOT_SENT",
+                    "An internal event could not be sent",
                     Temporality.TEMPORARY,
                     e
             );

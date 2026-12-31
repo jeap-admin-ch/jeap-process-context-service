@@ -9,12 +9,13 @@ import ch.admin.bit.jeap.processcontext.adapter.kafka.message.filter.MessageFilt
 import ch.admin.bit.jeap.processcontext.domain.message.MessageReceiver;
 import ch.admin.bit.jeap.processcontext.domain.port.MessageConsumerFactory;
 import ch.admin.bit.jeap.processcontext.plugin.api.message.MessageFilter;
-import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.SmartLifecycle;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
+import org.springframework.kafka.listener.AbstractMessageListenerContainer;
 import org.springframework.kafka.listener.AcknowledgingMessageListener;
 import org.springframework.kafka.listener.ConcurrentMessageListenerContainer;
 import org.springframework.stereotype.Component;
@@ -22,10 +23,17 @@ import org.springframework.util.StringUtils;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 
+/**
+ * Creates the listener containers for the domain messages referenced by the process templates. The containers are
+ * not Spring beans, so this factory takes part in the Spring lifecycle on their behalf: they stop in the same phase
+ * as the {@code @KafkaListener} containers, i.e. before the producer factories close their producers. A message that
+ * is being processed during shutdown can therefore still publish its internal events.
+ */
 @Component
 @Slf4j
-public class KafkaMessageConsumerFactory implements MessageConsumerFactory {
+public class KafkaMessageConsumerFactory implements MessageConsumerFactory, SmartLifecycle {
 
     private final String appName;
 
@@ -38,6 +46,8 @@ public class KafkaMessageConsumerFactory implements MessageConsumerFactory {
     private final List<ConcurrentMessageListenerContainer<AvroMessageKey, AvroMessage>> containers = new CopyOnWriteArrayList<>();
 
     private final ProcessContextKafkaConfiguration processContextKafkaConfiguration;
+
+    private volatile boolean running;
 
     public KafkaMessageConsumerFactory(@Value("${spring.application.name}") String appName, KafkaProperties kafkaProperties, BeanFactory beanFactory, ProcessContextKafkaConfiguration processContextKafkaConfiguration) {
         this.appName = appName;
@@ -111,10 +121,54 @@ public class KafkaMessageConsumerFactory implements MessageConsumerFactory {
         }
     }
 
-    @PreDestroy
+    /**
+     * The containers are started on demand by {@link #startConsumer(String, String, String, MessageReceiver)} once the
+     * application has started. This only restarts containers that were stopped by a previous {@link #stop()}.
+     */
+    @Override
+    public void start() {
+        containers.stream()
+                .filter(container -> !container.isRunning())
+                .forEach(ConcurrentMessageListenerContainer::start);
+        running = true;
+    }
+
+    @Override
     public void stop() {
         log.info("Stopping all domain event listener containers...");
-        containers.forEach(concurrentMessageListenerContainer -> concurrentMessageListenerContainer.stop(true));
+        containers.forEach(container -> container.stop(true));
+        running = false;
+    }
+
+    @Override
+    public void stop(Runnable callback) {
+        log.info("Stopping all domain event listener containers...");
+        running = false;
+        if (containers.isEmpty()) {
+            callback.run();
+            return;
+        }
+        AtomicInteger remaining = new AtomicInteger(containers.size());
+        containers.forEach(container -> container.stop(() -> {
+            if (remaining.decrementAndGet() == 0) {
+                log.info("All domain event listener containers stopped");
+                callback.run();
+            }
+        }));
+    }
+
+    @Override
+    public boolean isRunning() {
+        return running;
+    }
+
+    /**
+     * Same phase as the {@code @KafkaListener} containers, which stop before the producer factories (phase
+     * {@link Integer#MIN_VALUE}).
+     */
+    @Override
+    public int getPhase() {
+        return AbstractMessageListenerContainer.DEFAULT_PHASE;
     }
 
     public List<ConcurrentMessageListenerContainer<AvroMessageKey, AvroMessage>> getContainers() {
